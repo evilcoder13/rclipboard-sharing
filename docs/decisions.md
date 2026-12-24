@@ -23,12 +23,13 @@
 | 16 | Local commands use loopback TCP with a private token and Noise | Built | Unix socket and named pipe | One implementation for every OS |
 | 17 | Poll the change counter on Windows too | Built | Window notifications | Simpler, and it identifies our own writes reliably |
 | 18 | Do not restore a cleared clipboard | Built | Restore after screen lock | A password manager may have cleared it on purpose; history still has other items |
+| 19 | MIT license | Chosen | Apache-2.0 | Short, and compatible with the dependencies |
+| 20 | Keep the 3 newest automatic builds; keep version releases forever | Chosen | Keep everything | Recent builds are easy to find |
 
 ## Still open
 
 | Question | Recommendation | Needed by |
 |---|---|---|
-| Project license | MIT or Apache-2.0, matching most dependencies | First public release |
 | Final app name | Keep `rclipboard`; check that it is free first | First public release |
 | Paid Apple signing | Yes if you share it with others; not needed for a personal trial | M5 |
 | Oldest supported OS versions | Windows 10 22H2, macOS 13, Ubuntu 22.04 | M1 |

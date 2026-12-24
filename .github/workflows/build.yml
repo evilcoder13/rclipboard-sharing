@@ -1,0 +1,121 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "spikes/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE", "spikes/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux }
+          - { os: windows-latest, name: windows }
+          - { os: macos-latest, name: macos }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ matrix.name }}-${{ hashFiles('Cargo.lock') }}
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build for Linux (glibc 2.31 or newer)
+        if: matrix.name == 'linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install -q cargo-zigbuild==0.25.1 ziglang
+          export PATH="$RUNNER_TEMP/zig/bin:$PATH"
+          cargo zigbuild --release --locked --target x86_64-unknown-linux-gnu.2.31
+          mkdir -p out && cp target/x86_64-unknown-linux-gnu/release/rclipboard out/rclipboard-linux-x86_64
+          out/rclipboard-linux-x86_64 --version
+
+      - name: Build for Windows
+        if: matrix.name == 'windows'
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          cargo build --release --locked --target x86_64-pc-windows-msvc
+          mkdir -p out && cp target/x86_64-pc-windows-msvc/release/rclipboard.exe out/
+      - name: Try the app on Windows
+        if: matrix.name == 'windows'
+        shell: pwsh
+        run: .github/scripts/windows-smoke.ps1 out/rclipboard.exe
+
+      - name: Build for macOS (Apple silicon and Intel)
+        if: matrix.name == 'macos'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          UNIVERSAL=1 packaging/macos-app.sh
+          lipo -archs dist/rclipboard.app/Contents/MacOS/rclipboard
+          mkdir -p out && tar czf out/rclipboard-macos-universal.tar.gz -C dist rclipboard.app
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rclipboard-${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        run: |
+          cd files
+          sha256sum rclipboard* > SHA256SUMS
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "rclipboard $GITHUB_REF_NAME" --generate-notes ./*
+          else
+            tag="build-$GITHUB_RUN_NUMBER"
+            gh release view "$tag" >/dev/null 2>&1 && gh release delete "$tag" --cleanup-tag --yes
+            gh release create "$tag" --prerelease --target "$GITHUB_SHA" --title "Build $GITHUB_RUN_NUMBER" \
+              --notes "Automatic build of commit $GITHUB_SHA. Only the newest 3 automatic builds are kept." ./*
+          fi
+      - name: Keep only the newest 3 automatic builds
+        run: |
+          # Version releases (v*) are never deleted.
+          gh release list --limit 200 --json tagName --jq '.[].tagName' \
+            | { grep -E '^build-[0-9]+$' || true; } | sort -t- -k2,2nr | tail -n +4 \
+            | while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done

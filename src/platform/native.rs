@@ -188,26 +188,18 @@ pub fn run_ui(agent: Arc<Agent>) -> Res<()> {
 #[cfg(all(test, windows))]
 mod tests {
     use super::*;
-    /// Helper for the end-to-end test: prints what Windows apps would see.
-    #[test]
-    #[ignore]
-    fn show_clipboard() {
-        let c = read().unwrap().unwrap();
-        println!("SEEN {}", c.png.map(|p| format!("png {}", RustImageData::from_bytes(&p).unwrap().get_size().0)).unwrap_or(format!("{:?}", c.text)));
-    }
+    /// A 2 × 2 pixel image.
+    const PNG: &str = "89504e470d0a1a0a0000000d4948445200000002000000020802000000fdd49a730000001449444154789c63f8cfc0c000c20cffffff6700001eef04fca3c8b4f70000000049454e44ae426082";
+
     #[test]
     fn windows_clipboard_round_trip() {
-        let png = std::fs::read(std::env::var("TEST_PNG").unwrap()).unwrap();
+        let png = crate::core::unhex(PNG).unwrap();
         let t = Content { text: Some("Tiếng Việt 👩‍💻\r\nb".into()), html: Some("<b>đậm</b>".into()), png: None };
         write(&t).unwrap();
         assert_eq!(read().unwrap().unwrap(), t);
-        let direct = ClipboardContext::new().unwrap().set_image(RustImageData::from_bytes(&png).unwrap());
-        println!("direct set_image: {:?} formats {:?}", direct.map_err(|e| e.to_string()), ClipboardContext::new().unwrap().available_formats().unwrap());
-        write(&t).unwrap();
-        write(&Content { png: Some(png.clone()), ..Default::default() }).unwrap();
-        println!("via set: {:?}", ClipboardContext::new().unwrap().available_formats().unwrap());
+        write(&Content { png: Some(png), ..Default::default() }).unwrap();
         let c = read().unwrap().expect("image present");
         assert!(c.text.is_none());
-        assert!(c.png.unwrap().starts_with(b"\x89PNG"));
+        assert_eq!(RustImageData::from_bytes(&c.png.unwrap()).unwrap().get_size(), (2, 2));
     }
 }

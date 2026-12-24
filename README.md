@@ -1,5 +1,7 @@
 # rclipboard
 
+[![Build](https://github.com/evilcoder13/rclipboard-sharing/actions/workflows/build.yml/badge.svg)](https://github.com/evilcoder13/rclipboard-sharing/actions/workflows/build.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A lightweight, portable clipboard for all your computers. Copy on one machine, paste on another, and pick from recent copies with a hotkey.
 
 > **Status: version 0.1, first working build.** Text, HTML and images sync between Linux, Windows and macOS, with searchable history. File copy is not built yet. The Windows build has been tested only under Wine, not on real Windows.
@@ -14,13 +16,13 @@ A lightweight, portable clipboard for all your computers. Copy on one machine, p
 
 ## Install
 
-Ready-made downloads are not published yet, so [build it](#build) first. These are the files for each computer:
+Download the file for your computer from [Releases](https://github.com/evilcoder13/rclipboard-sharing/releases). Entries named "Build N" are automatic pre-releases of the latest code; only the newest 3 are kept.
 
 | Computer | File | How |
 |---|---|---|
 | Windows 10/11 | `rclipboard.exe` | Put it in a permanent folder and double-click it |
-| Linux x86_64 | `rclipboard-linux-x86_64` | Put it in a permanent folder and run it |
-| Mac, Apple silicon | `rclipboard-macos-arm64.tar.gz` | Extract, move `rclipboard.app` to Applications and open it |
+| Linux x86_64 | `rclipboard-linux-x86_64` | Put it in a permanent folder, run `chmod +x` on it, then start it |
+| Mac, Apple silicon or Intel | `rclipboard-macos-universal.tar.gz` | Extract, move `rclipboard.app` to Applications and open it |
 
 Then, in the **Computers and setup** window:
 
@@ -48,7 +50,7 @@ Windows may warn that the app is unsigned; choose **More info**, then **Run anyw
 - Automatic paste on macOS and Linux. Choose an item, then paste it yourself.
 - Clipboard access through `ext-data-control-v1`. Linux uses X11 or XWayland, so KDE and Sway on Wayland may not work.
 - The history shortcut is set up automatically only on GNOME, Windows and macOS. Elsewhere, bind a key to `rclipboard popup`.
-- Intel Macs and Linux ARM64 builds.
+- Linux ARM64 builds. The Intel Mac build is made automatically but has not been tried on an Intel Mac.
 
 ## Build
 
@@ -59,7 +61,7 @@ You need [Rust](https://rustup.rs) 1.95 or newer.
 | Linux or Windows, on that computer | `cargo build --release` | `target/release/rclipboard` (`.exe` on Windows) |
 | Mac, on a Mac | `packaging/macos-app.sh` | `dist/rclipboard.app` |
 
-`cargo test` runs the tests. The Windows build so far was made on Linux with [llvm-mingw](https://github.com/mstorsjo/llvm-mingw); building on Windows itself is untested.
+`cargo test` runs the tests. Every code change on `main` is tested and built for all three systems by [GitHub Actions](.github/workflows/build.yml). To publish a permanent release, push a version tag such as `v0.1.0`.
 
 ## Documents
 
@@ -74,6 +76,10 @@ You need [Rust](https://rustup.rs) 1.95 or newer.
 | [Decisions](docs/decisions.md) | What was chosen, what was rejected, and why |
 
 Claims marked **to verify** have not been tested yet.
+
+## License
+
+[MIT](LICENSE)
 
 ---
 
