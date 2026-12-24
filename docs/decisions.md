@@ -69,10 +69,12 @@ Small items took under 10 ms and 10 MB items under 170 ms. The cut-short transfe
 | | Linux x86_64 | Windows x86_64 | macOS arm64 |
 |---|---|---|---|
 | Executable | 8.0 MB | 5.9 MB | 4.9 MB |
-| Idle memory after text | 12 MB | not measured | 13 MB |
+| Idle memory after text | 12 MB | 13 MB | 13 MB |
 | Idle memory after syncing an image | 12 MB | not measured | 59–61 MB, over target |
 
-Text synced in all six directions between Linux, the Windows build under Wine and the MacBook. Images matched pixel for pixel from Linux to both others, and from Windows to Linux.
+Text synced in all six directions between Linux, the Windows build under Wine and the MacBook. On a GitHub Windows server, copying, history, `Ctrl+Alt+V`, setup and undo passed. The history window could not open there because the server has no OpenGL 2.
+
+Images matched pixel for pixel from Linux to both others, and from Windows to Linux.
 
 ### Repeating the GNOME tests
 

@@ -231,9 +231,7 @@ impl Net {
         let theirs = chan::read_frame(&mut s)?;
         let (st, mine) = Spake2::<Ed25519Group>::start_b(&Password::new(code.as_bytes()), &SpakeId::new(b"rclipboard enter"), &SpakeId::new(b"rclipboard show"));
         chan::write_frame(&mut s, &mine)?;
-        self.finish_pairing(s, st, &theirs, false)?;
-        *lock(&self.pairing) = None;
-        Ok(())
+        self.finish_pairing(s, st, &theirs, Some(&code)).map(|_| ())
     }
 
     pub fn enter_code(self: &Arc<Self>, code: &str, address: &str) -> Res<String> {
@@ -260,7 +258,7 @@ impl Net {
                 let (st, mine) = Spake2::<Ed25519Group>::start_a(&Password::new(code.as_bytes()), &SpakeId::new(b"rclipboard enter"), &SpakeId::new(b"rclipboard show"));
                 chan::write_frame(&mut s, &mine)?;
                 let theirs = chan::read_frame(&mut s)?;
-                self.finish_pairing(s, st, &theirs, true).map(Some)
+                self.finish_pairing(s, st, &theirs, None).map(Some)
             })();
             if let Ok(Some(n)) = r { return Ok(n); }
         }
@@ -270,11 +268,17 @@ impl Net {
             else { "could not reach the other computer; check the address and its firewall" }.into())
     }
 
-    fn finish_pairing(self: &Arc<Self>, s: TcpStream, st: Spake2<Ed25519Group>, theirs: &[u8], init: bool) -> Res<String> {
+    /// `shown` is the code this computer displayed, or None on the side that typed it.
+    fn finish_pairing(self: &Arc<Self>, s: TcpStream, st: Spake2<Ed25519Group>, theirs: &[u8], shown: Option<&str>) -> Res<String> {
         let ip = s.peer_addr()?.ip();
         let secret = st.finish(theirs).map_err(|e| format!("pairing failed: {e:?}"))?;
         let psk = blake3::derive_key("rclipboard 2026 pairing v1", &secret);
-        let (mut r, mut w, key) = chan::open(s, Auth::Pair { key: &self.me.private, psk: &psk, init })?;
+        let (mut r, mut w, key) = chan::open(s, Auth::Pair { key: &self.me.private, psk: &psk, init: shown.is_none() })?;
+        if let Some(code) = shown {
+            // The handshake proved the other side knew the code. Use it up before replying,
+            // so that two computers cannot both pair with the same code.
+            lock(&self.pairing).take_if(|p| p.code == code).ok_or("this code was already used")?;
+        }
         // Each side saves the other only after decrypting its message, which proves it knew the code.
         w.send(&self.greeting())?;
         let PeerMsg::Hello(h) = r.recv(4096)? else { return Err("expected hello".into()) };
@@ -374,6 +378,16 @@ mod tests {
         let good = a.n.show_code();
         b.n.enter_code(&good, &addr).unwrap();
         assert!(b.n.enter_code(&good, &addr).is_err(), "codes work once");
+        // Two computers racing with the same correct code: only one may win.
+        let c = pc("c");
+        for _ in 0..10 {
+            let good = a.n.show_code();
+            let wins = thread::scope(|s| {
+                let t: Vec<_> = [&b, &c].map(|p| s.spawn(|| p.n.enter_code(&good, &addr).is_ok())).into_iter().collect();
+                t.into_iter().map(|t| t.join().unwrap()).filter(|w| *w).count()
+            });
+            assert_eq!(wins, 1);
+        }
     }
     #[test]
     fn strangers_get_nothing() {

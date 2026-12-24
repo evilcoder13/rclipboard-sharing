@@ -4,7 +4,7 @@
 
 A lightweight, portable clipboard for all your computers. Copy on one machine, paste on another, and pick from recent copies with a hotkey.
 
-> **Status: version 0.1, first working build.** Text, HTML and images sync between Linux, Windows and macOS, with searchable history. File copy is not built yet. The Windows build has been tested only under Wine, not on real Windows.
+> **Status: version 0.1, first working build.** Text, HTML and images sync between Linux, Windows and macOS, with searchable history. File copy is not built yet. On Windows, copying, history, the shortcut and setup are checked automatically on a Windows server; the history window itself has only been seen under Wine.
 
 ## What it does
 
@@ -50,6 +50,7 @@ Windows may warn that the app is unsigned; choose **More info**, then **Run anyw
 - Automatic paste on macOS and Linux. Choose an item, then paste it yourself.
 - Clipboard access through `ext-data-control-v1`. Linux uses X11 or XWayland, so KDE and Sway on Wayland may not work.
 - The history shortcut is set up automatically only on GNOME, Windows and macOS. Elsewhere, bind a key to `rclipboard popup`.
+- A history window on computers without OpenGL 2, such as some virtual machines and remote desktops. Sharing still works there.
 - Linux ARM64 builds. The Intel Mac build is made automatically but has not been tried on an Intel Mac.
 
 ## Build

@@ -9,6 +9,7 @@ fn file(p: &Paths) -> std::path::PathBuf { p.data.join("setup.toml") }
 fn saved(p: &Paths) -> Option<Saved> { toml::from_str(&fs::read_to_string(file(p)).ok()?).ok() }
 pub fn applied(p: &Paths) -> bool { file(p).exists() }
 
+#[cfg(not(target_os = "macos"))]
 fn run(cmd: &str, args: &[&str]) -> Res<String> {
     let mut c = Command::new(cmd);
     c.args(args);
