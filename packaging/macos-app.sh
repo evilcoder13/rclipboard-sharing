@@ -4,7 +4,7 @@
 # The app bundle lets macOS show the Local Network permission request.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo=${CARGO:-$HOME/.cargo/bin/cargo}
+cargo=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
 if [ -n "${UNIVERSAL:-}" ]; then
   bins=()
   for t in aarch64-apple-darwin x86_64-apple-darwin; do
